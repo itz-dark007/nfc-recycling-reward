@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Prototype rules for the NFC Recycling Reward Card system.
+    // For production deployments, lock down writes behind Firebase Auth
+    // (Collector & Ration Shop custom claims) or Next.js Route Handlers
+    // using the Firebase Admin SDK.
+
+    match /cards/{cardId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasAll([
+        'householdName',
+        'points',
+        'dailyEarned',
+        'lastEarnedDate',
+        'lastUpdated'
+      ])
+      && request.resource.data.points is number
+      && request.resource.data.points >= 0
+      && request.resource.data.dailyEarned is number
+      && request.resource.data.dailyEarned >= 0
+      && request.resource.data.dailyEarned <= 100;
+    }
+
+    match /transactions/{txId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll([
+        'cardId',
+        'type',
+        'categoryOrItem',
+        'pointsDelta',
+        'timestamp'
+      ])
+      && (request.resource.data.type == 'CREDIT' || request.resource.data.type == 'REDEEM')
+      && request.resource.data.pointsDelta is number;
+    }
+  }
+}
