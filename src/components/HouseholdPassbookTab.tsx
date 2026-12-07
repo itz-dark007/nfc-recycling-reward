@@ -6,8 +6,10 @@ import {
   ArrowUpRight,
   Clock,
   CreditCard,
+  Loader2,
   Nfc,
   RotateCcw,
+  ShieldAlert,
   Wallet,
 } from "lucide-react";
 import { DAILY_EARNING_CAP, DEFAULT_TEST_CARD_UID } from "@/lib/constants";
@@ -22,8 +24,10 @@ interface HouseholdPassbookTabProps {
   transactions: TransactionDocument[];
   transactionsLoading: boolean;
   isConfigured: boolean;
+  isClearingLimit: boolean;
   onScanCardToView: (request: ScanRequest) => void;
   onSelectDefaultCard: () => void;
+  onClearDailyLimit: () => void;
 }
 
 function formatTransactionTimestamp(tx: TransactionDocument): string {
@@ -46,11 +50,15 @@ export function HouseholdPassbookTab({
   transactions,
   transactionsLoading,
   isConfigured,
+  isClearingLimit,
   onScanCardToView,
   onSelectDefaultCard,
+  onClearDailyLimit,
 }: HouseholdPassbookTabProps) {
   const dailyRemaining = Math.max(0, DAILY_EARNING_CAP - dailyEarnedToday);
   const capPercentUsed = Math.min(100, (dailyEarnedToday / DAILY_EARNING_CAP) * 100);
+  const canClearLimit =
+    isConfigured && cardExists && dailyEarnedToday > 0 && !isClearingLimit;
 
   return (
     <section className="space-y-4">
@@ -139,6 +147,51 @@ export function HouseholdPassbookTab({
             </button>
           )}
         </div>
+      </div>
+
+      {/* Admin Testing Option: Clear Daily Limit */}
+      <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 sm:p-4 space-y-2.5 shadow-xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-950 truncate">
+              Admin Controls
+            </h3>
+          </div>
+          <span className="shrink-0 rounded-full bg-amber-200/80 border border-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
+            Only for Testing
+          </span>
+        </div>
+
+        <p className="text-xs text-amber-900 leading-relaxed">
+          Reset today&apos;s earned counter ({dailyEarnedToday}/{DAILY_EARNING_CAP} pts
+          used) back to <span className="font-bold">0 pts</span> for{" "}
+          <code className="font-mono font-semibold">{activeCardId}</code> without
+          changing the point balance.
+        </p>
+
+        <button
+          type="button"
+          disabled={!canClearLimit}
+          onClick={onClearDailyLimit}
+          className="w-full min-h-[44px] rounded-xl bg-amber-600 text-white font-extrabold text-xs sm:text-sm px-4 flex items-center justify-center gap-2 hover:bg-amber-700 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isClearingLimit ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Clearing Daily Limit...</span>
+            </>
+          ) : (
+            <>
+              <RotateCcw className="w-4 h-4" />
+              <span>
+                {dailyEarnedToday === 0
+                  ? "Daily Limit Already Cleared (0 used)"
+                  : `Clear Daily Limit (${dailyEarnedToday} pts → 0)`}
+              </span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Real-time Transaction Ledger */}

@@ -268,6 +268,51 @@ export async function redeemCardPoints(params: {
   });
 }
 
+/**
+ * Resets a card's daily earned counter to 0 for admin testing.
+ */
+export async function clearDailyLimit(rawSerialNumber: string): Promise<{
+  cardId: string;
+  householdName: string;
+  previousDailyEarned: number;
+}> {
+  const firestore = requireFirestore();
+  const cardId = normalizeSerialNumber(rawSerialNumber);
+  const cardRef = doc(firestore, "cards", cardId);
+  const today = getLocalDateString();
+
+  return runTransaction(firestore, async (tx) => {
+    const snap = await tx.get(cardRef);
+    const exists = snap.exists();
+    const existing = exists ? (snap.data() as Partial<CardDocument>) : null;
+
+    const householdName =
+      existing?.householdName?.trim() || getDefaultHouseholdName(cardId);
+    const currentPoints = exists ? Math.max(0, Number(existing?.points ?? 0)) : 0;
+    const previousDailyEarned = getEffectiveDailyEarned(existing, today);
+
+    const payload = {
+      householdName,
+      points: currentPoints,
+      dailyEarned: 0,
+      lastEarnedDate: today,
+      lastUpdated: serverTimestamp(),
+    };
+
+    if (exists) {
+      tx.update(cardRef, payload);
+    } else {
+      tx.set(cardRef, payload);
+    }
+
+    return {
+      cardId,
+      householdName,
+      previousDailyEarned,
+    };
+  });
+}
+
 export function subscribeToCard(
   cardId: string,
   onData: (card: CardDocument | null) => void,

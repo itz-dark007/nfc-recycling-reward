@@ -31,6 +31,7 @@ import {
 } from "@/lib/constants";
 import { isFirebaseConfigured, missingFirebaseKeys } from "@/lib/firebase";
 import {
+  clearDailyLimit,
   creditCardPoints,
   DailyCapExceededError,
   ensureCardInitialized,
@@ -144,6 +145,7 @@ export function RecyclingApp() {
   const [scanRequest, setScanRequest] = useState<ScanRequest | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isClearingLimit, setIsClearingLimit] = useState<boolean>(false);
   const [nfcModalError, setNfcModalError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<OperationFeedback | null>(null);
 
@@ -376,6 +378,38 @@ export function RecyclingApp() {
     void executeCardOperation(uid, scanRequest);
   };
 
+  const handleClearDailyLimit = useCallback(async () => {
+    if (!isFirebaseConfigured || isClearingLimit) return;
+    setIsClearingLimit(true);
+    setFeedback(null);
+
+    try {
+      const result = await withTimeout(
+        clearDailyLimit(activeCardId),
+        FIRESTORE_OP_TIMEOUT_MS
+      );
+      setFeedback({
+        kind: "success",
+        title: "Daily Limit Cleared (Testing)",
+        message: `Reset daily earned counter from ${result.previousDailyEarned} pts to 0 pts for ${result.householdName} (${result.cardId}).`,
+        cardId: result.cardId,
+      });
+    } catch (error) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : "Failed to clear daily limit in Firestore.";
+      setFeedback({
+        kind: "error",
+        title: "Failed to Clear Limit",
+        message: msg,
+        cardId: activeCardId,
+      });
+    } finally {
+      setIsClearingLimit(false);
+    }
+  }, [activeCardId, isClearingLimit]);
+
   const activeCardSnap =
     cardSnapshot && cardSnapshot.cardId === activeCardId ? cardSnapshot : null;
   const activeTxSnap =
@@ -502,8 +536,12 @@ export function RecyclingApp() {
             transactions={transactions}
             transactionsLoading={transactionsLoading}
             isConfigured={isFirebaseConfigured}
+            isClearingLimit={isClearingLimit}
             onScanCardToView={startScanFromUserGesture}
             onSelectDefaultCard={() => setActiveCardId(DEFAULT_TEST_CARD_UID)}
+            onClearDailyLimit={() => {
+              void handleClearDailyLimit();
+            }}
           />
         )}
       </main>
